@@ -196,20 +196,7 @@ public class GeocodingApiRequest
         paramAddToList("extra_computations", "ADDRESS_DESCRIPTORS");
       }
     } else if (computations != null) {
-      int size = computations.size();
-      int retained = 0;
-      for (int i = 0; i < size; i++) {
-        String computation = computations.get(i);
-        if (!"ADDRESS_DESCRIPTORS".equals(computation)) {
-          if (retained != i) {
-            computations.set(retained, computation);
-          }
-          retained++;
-        }
-      }
-      for (int i = size - 1; i >= retained; i--) {
-        computations.remove(i);
-      }
+      computations.removeIf("ADDRESS_DESCRIPTORS"::equals);
     }
     return this;
   }
