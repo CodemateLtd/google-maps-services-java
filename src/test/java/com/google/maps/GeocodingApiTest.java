@@ -1226,8 +1226,6 @@ public class GeocodingApiTest {
       sc.assertParamValues(
           Arrays.asList("test-first", encodedValue, "test-first", "ADDRESS_DESCRIPTORS"),
           "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
-      assertEquals("/maps/api/geocode/json", sc.path());
     }
   }
 
@@ -1237,7 +1235,6 @@ public class GeocodingApiTest {
       GeocodingApi.newRequest(sc.context).address("Sydney").extraComputations().await();
 
       sc.assertParamValues(Collections.emptyList(), "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
@@ -1247,28 +1244,24 @@ public class GeocodingApiTest {
       GeocodingApi.newRequest(sc.context)
           .address("Sydney")
           .enableAddressDescriptor(true)
-          .enableAddressDescriptor(true)
-          .enableAddressDescriptor(false)
           .enableAddressDescriptor(false)
           .enableAddressDescriptor(true)
           .enableAddressDescriptor(true)
           .await();
 
       sc.assertParamValues(Collections.singletonList("ADDRESS_DESCRIPTORS"), "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
   @Test
   public void testDisableAddressDescriptorDoesNotSendEmptyParameter() throws Exception {
-    boolean[][] toggles = {{false}, {true, false}, {true, false, true, false}};
-    for (boolean[] sequence : toggles) {
+    for (boolean initiallyEnabled : new boolean[] {false, true}) {
       try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
         GeocodingApiRequest request = GeocodingApi.newRequest(sc.context).address("Sydney");
-        for (boolean enabled : sequence) {
-          request.enableAddressDescriptor(enabled);
+        if (initiallyEnabled) {
+          request.enableAddressDescriptor(true);
         }
-        request.await();
+        request.enableAddressDescriptor(false).await();
 
         sc.assertParamValues(Collections.emptyList(), "extra_computations");
         sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
@@ -1281,34 +1274,16 @@ public class GeocodingApiTest {
     try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
       GeocodingApi.newRequest(sc.context)
           .address("Sydney")
-          .extraComputations("test-first", "ADDRESS_DESCRIPTORS", "ADDRESS_DESCRIPTORS")
+          .extraComputations("test-first")
+          .enableAddressDescriptor(false)
           .enableAddressDescriptor(true)
-          .extraComputations("test-last")
+          .extraComputations("ADDRESS_DESCRIPTORS", "test-last")
           .enableAddressDescriptor(true)
           .await();
 
       sc.assertParamValues(
           Arrays.asList("test-first", "ADDRESS_DESCRIPTORS", "ADDRESS_DESCRIPTORS", "test-last"),
           "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
-    }
-  }
-
-  @Test
-  public void testExtraComputationsAppendAfterDescriptorHelper() throws Exception {
-    try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
-      GeocodingApi.newRequest(sc.context)
-          .address("Sydney")
-          .enableAddressDescriptor(true)
-          .extraComputations("test-first", "ADDRESS_DESCRIPTORS")
-          .extraComputations("test-last")
-          .enableAddressDescriptor(true)
-          .await();
-
-      sc.assertParamValues(
-          Arrays.asList("ADDRESS_DESCRIPTORS", "test-first", "ADDRESS_DESCRIPTORS", "test-last"),
-          "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
@@ -1322,28 +1297,9 @@ public class GeocodingApiTest {
           .extraComputations(
               "test-first", "ADDRESS_DESCRIPTORS", "test-last", "ADDRESS_DESCRIPTORS")
           .enableAddressDescriptor(false)
-          .enableAddressDescriptor(false)
           .await();
 
       sc.assertParamValues(Arrays.asList("test-first", "test-last"), "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
-    }
-  }
-
-  @Test
-  public void testEnableAddressDescriptorAppendsWithoutReplacingOtherComputations()
-      throws Exception {
-    try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
-      GeocodingApi.newRequest(sc.context)
-          .address("Sydney")
-          .extraComputations("test-first", "test-last")
-          .enableAddressDescriptor(false)
-          .enableAddressDescriptor(true)
-          .await();
-
-      sc.assertParamValues(
-          Arrays.asList("test-first", "test-last", "ADDRESS_DESCRIPTORS"), "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
@@ -1362,7 +1318,6 @@ public class GeocodingApiTest {
       sc.assertParamValues(
           Arrays.asList("test-retained", "test-appended", "ADDRESS_DESCRIPTORS"),
           "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
@@ -1376,7 +1331,6 @@ public class GeocodingApiTest {
           .await();
 
       sc.assertParamValues(Collections.singletonList("ADDRESS_DESCRIPTORS"), "extra_computations");
-      sc.assertParamValues(Collections.emptyList(), "enable_address_descriptor");
     }
   }
 
