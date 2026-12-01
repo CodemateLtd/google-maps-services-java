@@ -1213,32 +1213,6 @@ public class GeocodingApiTest {
   }
 
   @Test
-  public void testExtraComputationsAccumulateInOrderAndEncodeValues() throws Exception {
-    try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
-      // Serialization sentinels, not supported service computation names.
-      String encodedValue = "test &+=/雪|?%";
-      GeocodingApi.newRequest(sc.context)
-          .address("Sydney")
-          .extraComputations("test-first", encodedValue)
-          .extraComputations("test-first", "ADDRESS_DESCRIPTORS")
-          .await();
-
-      sc.assertParamValues(
-          Arrays.asList("test-first", encodedValue, "test-first", "ADDRESS_DESCRIPTORS"),
-          "extra_computations");
-    }
-  }
-
-  @Test
-  public void testEmptyExtraComputationsDoNotSendParameter() throws Exception {
-    try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
-      GeocodingApi.newRequest(sc.context).address("Sydney").extraComputations().await();
-
-      sc.assertParamValues(Collections.emptyList(), "extra_computations");
-    }
-  }
-
-  @Test
   public void testEnableAddressDescriptorIsIdempotentAcrossToggles() throws Exception {
     try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
       GeocodingApi.newRequest(sc.context)
@@ -1274,50 +1248,26 @@ public class GeocodingApiTest {
     try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
       GeocodingApi.newRequest(sc.context)
           .address("Sydney")
-          .extraComputations("test-first")
-          .enableAddressDescriptor(false)
-          .enableAddressDescriptor(true)
-          .extraComputations("ADDRESS_DESCRIPTORS", "test-last")
+          .custom("extra_computations", "test-computation")
           .enableAddressDescriptor(true)
           .await();
 
       sc.assertParamValues(
-          Arrays.asList("test-first", "ADDRESS_DESCRIPTORS", "ADDRESS_DESCRIPTORS", "test-last"),
-          "extra_computations");
+          Arrays.asList("test-computation", "ADDRESS_DESCRIPTORS"), "extra_computations");
     }
   }
 
   @Test
-  public void testDisableAddressDescriptorRemovesAllOccurrencesAndPreservesOthers()
-      throws Exception {
+  public void testDisableAddressDescriptorPreservesOtherComputations() throws Exception {
     try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
       GeocodingApi.newRequest(sc.context)
           .address("Sydney")
+          .custom("extra_computations", "test-computation")
           .enableAddressDescriptor(true)
-          .extraComputations(
-              "test-first", "ADDRESS_DESCRIPTORS", "test-last", "ADDRESS_DESCRIPTORS")
           .enableAddressDescriptor(false)
           .await();
 
-      sc.assertParamValues(Arrays.asList("test-first", "test-last"), "extra_computations");
-    }
-  }
-
-  @Test
-  public void testCustomExtraComputationsStillReplacesValues() throws Exception {
-    try (LocalTestServerContext sc = new LocalTestServerContext(simpleGeocodeResponse)) {
-      GeocodingApi.newRequest(sc.context)
-          .address("Sydney")
-          .extraComputations("test-discarded", "ADDRESS_DESCRIPTORS")
-          .custom("extra_computations", "test-replaced")
-          .custom("extra_computations", "test-retained")
-          .extraComputations("test-appended")
-          .enableAddressDescriptor(true)
-          .await();
-
-      sc.assertParamValues(
-          Arrays.asList("test-retained", "test-appended", "ADDRESS_DESCRIPTORS"),
-          "extra_computations");
+      sc.assertParamValues(Collections.singletonList("test-computation"), "extra_computations");
     }
   }
 

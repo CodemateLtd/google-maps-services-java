@@ -154,27 +154,6 @@ public class GeocodingApiRequest
   }
 
   /**
-   * Appends extra computations to request additional features in the response.
-   *
-   * <p>Each value is sent as a separate {@code extra_computations} parameter, in the order
-   * supplied. Repeated calls append to the existing values, including duplicates, rather than
-   * replacing them. Use {@code ADDRESS_DESCRIPTORS} to request address descriptors.
-   *
-   * <p>For current supported values, see <a
-   * href="https://developers.google.com/maps/documentation/geocoding/guides-v3/requests-geocoding">
-   * Geocoding optional parameters</a>.
-   *
-   * @param computations The extra computations to append.
-   * @return Returns this {@code GeocodingApiRequest} for call chaining.
-   */
-  public GeocodingApiRequest extraComputations(String... computations) {
-    for (String computation : computations) {
-      paramAddToList("extra_computations", computation);
-    }
-    return this;
-  }
-
-  /**
    * Determines whether to request address descriptors using {@code
    * extra_computations=ADDRESS_DESCRIPTORS}.
    *
