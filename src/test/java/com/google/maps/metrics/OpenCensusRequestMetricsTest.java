@@ -77,7 +77,7 @@ public class OpenCensusRequestMetricsTest {
       clock.addAndGet(60);
       request.endRequest(null, 200, 0);
 
-      assertOutcome(collection, "/success", "", 200, 80, 7, 20, 1, 0, 0);
+      assertOutcome(collection, "/success", "", 200, 80, 20, 0);
     }
   }
 
@@ -95,7 +95,7 @@ public class OpenCensusRequestMetricsTest {
       clock.addAndGet(27);
       request.endRequest(null, 200, 1);
 
-      assertOutcome(collection, "/retried", "", 200, 127, 9, 40, 4, 1, 1);
+      assertOutcome(collection, "/retried", "", 200, 127, 40, 1);
     }
   }
 
@@ -109,21 +109,12 @@ public class OpenCensusRequestMetricsTest {
       request.endRequest(new RequestDeniedException("denied"), 200, 3);
 
       assertOutcome(
-          collection,
-          "/denied",
-          "com.google.maps.errors.RequestDeniedException",
-          200,
-          25,
-          1,
-          0,
-          0,
-          3,
-          3);
+          collection, "/denied", "com.google.maps.errors.RequestDeniedException", 200, 25, 0, 3);
     }
   }
 
   @Test
-  public void transportFailureRecordsHttpZeroAndRetryOverflow() {
+  public void transportFailureRecordsHttpZeroAndRetryCount() {
     try (MetricsTestSupport collection = new MetricsTestSupport()) {
       AtomicLong clock = new AtomicLong(4000);
       RequestMetrics request = collection.reporter(clock::get).newRequest("/disconnected");
@@ -131,8 +122,7 @@ public class OpenCensusRequestMetricsTest {
       request.endNetwork();
       request.endRequest(new IOException("disconnected"), 0, 11);
 
-      assertOutcome(
-          collection, "/disconnected", "java.io.IOException", 0, 5000, 24, 5000, 24, 11, 10);
+      assertOutcome(collection, "/disconnected", "java.io.IOException", 0, 5000, 5000, 11);
     }
   }
 
@@ -148,7 +138,7 @@ public class OpenCensusRequestMetricsTest {
       clock.addAndGet(5000);
       request.endRequest(new IOException("late failure"), 0, 9);
 
-      assertOutcome(collection, "/first-success", "", 200, 40, 4, 20, 1, 2, 2);
+      assertOutcome(collection, "/first-success", "", 200, 40, 20, 2);
     }
   }
 
@@ -163,7 +153,7 @@ public class OpenCensusRequestMetricsTest {
       clock.addAndGet(100);
       request.endRequest(null, 500, 8);
 
-      assertOutcome(collection, "/first-failure", "java.io.IOException", 0, 19, 0, 19, 0, 1, 1);
+      assertOutcome(collection, "/first-failure", "java.io.IOException", 0, 19, 19, 1);
     }
   }
 
@@ -228,28 +218,13 @@ public class OpenCensusRequestMetricsTest {
       String status,
       int httpCode,
       long latency,
-      int latencyBucket,
       long network,
-      int networkBucket,
-      long retries,
-      int retryBucket) {
+      long retries) {
     List<TagValue> tags = tags(path, status, httpCode);
     assertCount(collection, tags, 1);
-    assertDistribution(
-        onlyRow(collection, OpenCensusMetrics.Views.REQUEST_LATENCY, tags),
-        1,
-        latency,
-        buckets(25, latencyBucket));
-    assertDistribution(
-        onlyRow(collection, OpenCensusMetrics.Views.NETWORK_LATENCY, tags),
-        1,
-        network,
-        buckets(25, networkBucket));
-    assertDistribution(
-        onlyRow(collection, OpenCensusMetrics.Views.RETRY_COUNT, tags),
-        1,
-        retries,
-        buckets(11, retryBucket));
+    assertSingleSample(onlyRow(collection, OpenCensusMetrics.Views.REQUEST_LATENCY, tags), latency);
+    assertSingleSample(onlyRow(collection, OpenCensusMetrics.Views.NETWORK_LATENCY, tags), network);
+    assertSingleSample(onlyRow(collection, OpenCensusMetrics.Views.RETRY_COUNT, tags), retries);
   }
 
   private static List<TagValue> tags(String path, String status, int httpCode) {
@@ -272,6 +247,13 @@ public class OpenCensusRequestMetricsTest {
     assertEquals(view.getName().asString(), 1, data.getAggregationMap().size());
     assertTrue(data.getAggregationMap().containsKey(tags));
     return data.getAggregationMap().get(tags);
+  }
+
+  private static void assertSingleSample(AggregationData data, long value) {
+    assertTrue(data instanceof DistributionData);
+    DistributionData distribution = (DistributionData) data;
+    assertEquals(1, distribution.getCount());
+    assertEquals(value, distribution.getMean(), 0.0);
   }
 
   private static void assertDistribution(

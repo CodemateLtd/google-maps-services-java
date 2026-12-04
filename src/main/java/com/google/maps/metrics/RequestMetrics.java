@@ -24,7 +24,8 @@ public interface RequestMetrics {
   void endNetwork();
 
   /**
-   * Completes a logical request with its final outcome, not an earlier retry's response.
+   * Records the final outcome of a logical request on the first call. Ignore subsequent calls from
+   * earlier attempts.
    *
    * @param exception The final failure, or null on success.
    * @param httpStatusCode The final HTTP status, or zero for a transport failure without a
